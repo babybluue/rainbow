@@ -5,17 +5,33 @@ import { sanitize, togglePrecip } from '../src/engine/weather.js'
 import { mountPanel } from '../src/panel/mount.js'
 
 const params = new URLSearchParams(location.search)
-const W = 1280
-const H = 720
+const W = Number(params.get('w')) || 1280
+const H = Number(params.get('h')) || 720
 const desk = document.getElementById('desk').getContext('2d')
 const fx = document.getElementById('fx')
 const sim = createSim({ width: W, height: H, seed: Number(params.get('seed') || 7) })
 
+const sx = W / 1280
+const sy = H / 720
 const windows = [
-  { id: 'browser', x: 64, y: 46, w: 540, h: 340, title: '浏览器', accent: '#3c7cb8' },
-  { id: 'notes', x: 680, y: 78, w: 500, h: 390, title: '记事本', accent: '#3e8f62' },
-  { id: 'files', x: 180, y: 430, w: 460, h: 210, title: '文件资源管理器', accent: '#c4893a' },
+  { id: 'browser', x: 72 * sx, y: 48 * sy, w: 560 * sx, h: 360 * sy, title: '浏览器', accent: '#3c7cb8' },
+  { id: 'notes', x: 700 * sx, y: 72 * sy, w: 500 * sx, h: 420 * sy, title: '记事本', accent: '#3e8f62' },
+  { id: 'files', x: 160 * sx, y: 460 * sy, w: 520 * sx, h: 210 * sy, title: '文件资源管理器', accent: '#c4893a' },
 ]
+const stage = document.getElementById('stage')
+stage.style.width = W + 'px'
+stage.style.height = H + 'px'
+for (const id of ['desk', 'fx']) {
+  const node = document.getElementById(id)
+  node.width = W
+  node.height = H
+  node.style.width = W + 'px'
+  node.style.height = H + 'px'
+}
+if (params.get('ui') === '0') {
+  document.body.style.width = W + 'px'
+  document.body.style.height = H + 'px'
+}
 
 let state = sanitize({
   precip: 'snow',
@@ -169,7 +185,6 @@ if (params.get('live') !== '0' && !scene) requestAnimationFrame(loop)
 if (scene && params.get('live') === '1') requestAnimationFrame(loop)
 
 let drag = null
-const stage = document.getElementById('stage')
 function stagePoint(event) {
   const r = stage.getBoundingClientRect()
   return {

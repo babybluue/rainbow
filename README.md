@@ -4,7 +4,7 @@
 
 英文界面在设置页右上角切换。项目仓库：[babybluue/rainbow](https://github.com/babybluue/rainbow)。
 
-做法参考了 [Frostline](https://github.com/Yvsleyen00941/Frostline)（MIT）：全屏透明叠加层，用系统接口读取窗口位置，再在窗沿上堆雪。雪堆的着色、雪花贴图和红色清雪车造型沿用了 Frostline 的画法（见 `src/engine/atlas.js` 与 `src/engine/gl.js` 顶部的版权说明）。雨、各自独立的风、声音是这里自己的。鼠标不点穿设置窗口；叠加层仍然点击穿透，光标位置在 Windows 上用 `GetCursorPos` 读取。
+雪、雪花和清雪车直接移植自 [Frostline](https://github.com/Yvsleyen00941/Frostline)（MIT，版权声明在 `NOTICE-FROSTLINE` 和 `src/engine/fl/`）。雨、分属雨雪的风、以及声音是檐上自己的。Windows 上每个显示器一块叠加层，窗口坐标用该显示器的物理像素比换成 DIP；叠加层是点击穿透的工具窗口，光标用 `GetCursorPos` 每帧读取。
 
 ## 运行
 
@@ -15,7 +15,7 @@ pnpm install
 pnpm start
 ```
 
-`pnpm` 10 默认不跑依赖的安装脚本。仓库里已经允许 `electron` 和 `koffi` 编译（`package.json` 的 `pnpm.onlyBuiltDependencies`，以及 `.npmrc`），这样新装不会再出现 “Electron failed to install correctly”。也可以用 `npm install`。
+`pnpm` 10 默认不跑依赖的安装脚本。仓库里已经允许 `electron` 和 `koffi` 编译（`package.json` 的 `pnpm.onlyBuiltDependencies`，以及 `.npmrc`），这样新装不会再出现 “Electron failed to install correctly”。没有锁死 pnpm 的小版本，10.26 可以直接装。也可以用 `npm install`。
 
 `npm start` 会打开设置窗口，并在托盘留下图标。关掉设置窗口不会退出，从托盘可以再打开。
 

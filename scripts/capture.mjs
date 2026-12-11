@@ -77,7 +77,7 @@ const chrome = spawn('google-chrome', [
   '--enable-unsafe-swiftshader',
   `--remote-debugging-port=${debugPort}`,
   `--user-data-dir=${userData}`,
-  '--window-size=1280,720',
+  '--window-size=2560,1440',
   'about:blank',
 ], { stdio: 'ignore' })
 
@@ -89,7 +89,7 @@ try {
     browser.ws.addEventListener('open', resolve)
     browser.ws.addEventListener('error', reject)
   })
-  const { targetId } = await browser.send('Target.createTarget', { url: `http://127.0.0.1:${port}/dev/harness.html?ui=0&live=0&seed=7` })
+  const { targetId } = await browser.send('Target.createTarget', { url: `http://127.0.0.1:${port}/dev/harness.html?ui=0&live=0&seed=7&w=2560&h=1440` })
   let pageInfo = null
   for (let i = 0; i < 30 && !pageInfo; i++) {
     const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()
@@ -103,7 +103,7 @@ try {
   })
   await page.send('Page.enable')
   await page.send('Runtime.enable')
-  await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false })
   for (let i = 0; i < 40; i++) {
     const ready = await evalJs(page, 'Boolean(window.__eaves)')
     if (ready) break
@@ -118,7 +118,7 @@ try {
     }
     const mp4 = path.join(outDir, `${name}.mp4`)
     await new Promise((resolve, reject) => {
-      const ff = spawn('ffmpeg', ['-y', '-framerate', '8', '-i', path.join(dir, 'f%03d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4], { stdio: 'ignore' })
+      const ff = spawn('ffmpeg', ['-y', '-framerate', '12', '-i', path.join(dir, 'f%03d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4], { stdio: 'ignore' })
       ff.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`ffmpeg ${name} exit ${code}`)))
     })
     await rm(dir, { recursive: true, force: true })
@@ -127,40 +127,42 @@ try {
   await mkdir(outDir, { recursive: true })
   const heavy = `{ precip:'snow', wind:false, intensity:1, accumulation:1, maxWindow:0.9, maxGround:0.9, droplets:true, ripples:true }`
   await evalJs(page, `window.__eaves.reset(${heavy})`)
-  await frames('snow-accumulate', 16, 'window.__eaves.advance(0.55)')
+  await evalJs(page, 'window.__eaves.advance(28)')
+  await frames('snow-accumulate', 24, 'window.__eaves.advance(0.45)')
   await shot(page, path.join(outDir, 'snow-ledges.png'))
 
   await evalJs(page, `window.__eaves.reset({ precip:'snow', wind:true, windStrength:1, windDir:'right', intensity:1, accumulation:1, maxWindow:0.9, maxGround:0.9 })`)
-  await frames('snow-wind', 12, 'window.__eaves.advance(0.45)')
+  await evalJs(page, 'window.__eaves.advance(22)')
+  await frames('snow-wind', 18, 'window.__eaves.advance(0.35)')
   await shot(page, path.join(outDir, 'snow-wind.png'))
 
   await evalJs(page, `window.__eaves.reset({ precip:'rain', wind:false, intensity:1, droplets:true, ripples:true })`)
-  await evalJs(page, 'window.__eaves.advance(1.3)')
+  await evalJs(page, 'window.__eaves.advance(2.2)')
   await shot(page, path.join(outDir, 'rain-splash.png'))
-  await frames('rain-splash', 12, 'window.__eaves.step(0.09)')
+  await frames('rain-splash', 18, 'window.__eaves.advance(0.07)')
 
   await evalJs(page, `window.__eaves.reset({ precip:'rain', wind:true, windStrength:1, windDir:'right', intensity:1, droplets:true, ripples:true })`)
-  await evalJs(page, 'window.__eaves.advance(1.2)')
+  await evalJs(page, 'window.__eaves.advance(2)')
   await shot(page, path.join(outDir, 'rain-wind.png'))
-  await frames('rain-wind', 12, 'window.__eaves.step(0.09)')
+  await frames('rain-wind', 18, 'window.__eaves.advance(0.07)')
 
   await evalJs(page, `window.__eaves.reset(${heavy})`)
-  await evalJs(page, 'window.__eaves.advance(10)')
+  await evalJs(page, 'window.__eaves.advance(26)')
   await evalJs(page, 'window.__eaves.dispatch()')
-  await evalJs(page, 'window.__eaves.advance(1.7)')
+  await evalJs(page, 'window.__eaves.advance(1.15)')
   await shot(page, path.join(outDir, 'plow-clearing.png'))
-  await frames('plow-clearing', 14, 'window.__eaves.advance(0.16)')
+  await frames('plow-clearing', 22, 'window.__eaves.advance(0.14)')
 
   await evalJs(page, `window.__eaves.reset(${heavy})`)
-  await evalJs(page, 'window.__eaves.advance(9)')
+  await evalJs(page, 'window.__eaves.advance(24)')
   await evalJs(page, 'window.__swipe = 0')
-  await frames('mouse-snow', 16, '(() => { const i = (window.__swipe = (window.__swipe || 0) + 1); window.__eaves.pointer(70 + i * 36, 42, 1200, 0); window.__eaves.step(0.05); })()')
+  await frames('mouse-snow', 22, '(() => { const i = (window.__swipe = (window.__swipe || 0) + 1); window.__eaves.pointer(160 + i * 70, 86, 1600, 0); window.__eaves.step(0.05); })()')
   await shot(page, path.join(outDir, 'mouse-snow.png'))
 
   await evalJs(page, `window.__eaves.reset({ precip:'rain', wind:false, intensity:1, droplets:true, ripples:true })`)
   await evalJs(page, 'window.__eaves.advance(1.1)')
   await evalJs(page, 'window.__swipe = 0')
-  await frames('mouse-rain', 14, '(() => { const i = (window.__swipe = (window.__swipe || 0) + 1); window.__eaves.pointer(80 + (i % 8) * 70, 60 + (i % 5) * 48, 720, -80); window.__eaves.step(0.07); })()')
+  await frames('mouse-rain', 20, '(() => { const i = (window.__swipe = (window.__swipe || 0) + 1); window.__eaves.pointer(180 + (i % 10) * 140, 140 + (i % 6) * 90, 900, -60); window.__eaves.step(0.05); })()')
   await shot(page, path.join(outDir, 'mouse-rain.png'))
 
   const audio = await evalJs(page, `Promise.all([

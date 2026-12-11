@@ -1,4 +1,4 @@
-import { Renderer } from './renderer.js'
+import { Renderer } from './fl/renderer.js'
 
 const renderers = new WeakMap()
 
@@ -10,7 +10,18 @@ export function draw(target, sim) {
     renderer = new Renderer(canvas)
     renderers.set(canvas, renderer)
   }
-  const dpr = sim.cfg.quality === 'saver' ? 1 : Math.min(2, globalThis.devicePixelRatio || 1)
+  const ratio = globalThis.devicePixelRatio || 1
+  const dpr = sim.cfg.quality === 'saver' ? 1 : sim.cfg.quality === 'smooth' ? ratio : Math.min(ratio, 2)
   renderer.resize(sim.w, sim.h, dpr)
-  renderer.render(sim)
+  renderer.light = 0.82
+  renderer.render({
+    windows: sim.windows,
+    roofs: sim.L.list,
+    ground: sim.ground,
+    plows: sim.plows,
+    P: sim.P,
+    frost: 0,
+    time: sim.t,
+    rain: sim,
+  })
 }

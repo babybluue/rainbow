@@ -4,9 +4,11 @@ import { advance, createSim, dispatchPlows, melt, peakOf, resize, setConfig, set
 import { mixGains } from '../engine/weather.js'
 
 const canvas = document.getElementById('c')
+const params = new URLSearchParams(location.search)
 const sim = createSim({ width: window.innerWidth, height: window.innerHeight, seed: 11 })
-const audio = new AudioContext()
-const ambience = createAmbience(audio)
+const audioOn = params.get('audio') !== '0'
+const audio = audioOn ? new AudioContext() : null
+const ambience = audio ? createAmbience(audio) : null
 
 function fit() {
   resize(sim, window.innerWidth, window.innerHeight)
@@ -33,19 +35,27 @@ api.onCommand((cmd) => {
 let last = performance.now()
 let acc = 0
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000)
+  if (api.sample) {
+    const live = api.sample()
+    if (live) {
+      setWindows(sim, live.windows)
+      setCursor(sim, live.cursor)
+    }
+  }
+  const dt = Math.min(0.05, (now - last) / 1000)
   last = now
   const cap = sim.cfg.quality === 'saver' ? 1 / 30 : 1 / 60
   acc += dt
   let stepped = false
   while (acc >= cap) {
-    step(sim, cap)
+    step(sim, Math.min(cap, acc))
     acc -= cap
     stepped = true
-    if (sim.cfg.precip === 'rain' && Math.random() < cap * (4 + sim.cfg.intensity * 18)) ambience.drip()
+    if (ambience && sim.cfg.precip === 'rain' && Math.random() < cap * (3 + sim.cfg.intensity * 14)) ambience.drip()
+    if (acc > 0.25) acc = 0
   }
   if (stepped) {
-    ambience.apply(mixGains(sim.cfg, { gust: sim.gust, trucks: sim.trucks.length > 0 }))
+    if (ambience) ambience.apply(mixGains(sim.cfg, { gust: sim.gust, trucks: sim.trucks.length > 0 }))
     draw(canvas, sim)
   }
   requestAnimationFrame(frame)
@@ -54,7 +64,7 @@ function frame(now) {
 const state = await api.getState()
 setConfig(sim, state)
 fit()
-audio.resume()
+if (audio) audio.resume()
 requestAnimationFrame(frame)
 
 setInterval(() => {

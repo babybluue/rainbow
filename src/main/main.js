@@ -12,7 +12,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-transparent-visuals')
 
 let state = sanitize({ lastPlow: Date.now() })
-let overlay = null
+const overlays = new Map()
 let panel = null
 let tray = null
 let quitting = false
@@ -35,9 +35,10 @@ function save() {
 }
 
 function broadcast() {
-  for (const win of [overlay, panel]) {
+  for (const win of overlays.values()) {
     if (win && !win.isDestroyed()) win.webContents.send('state', state)
   }
+  if (panel && !panel.isDestroyed()) panel.webContents.send('state', state)
   rebuildTray()
 }
 
@@ -50,7 +51,9 @@ function showPanel() {
 function command(cmd) {
   if (cmd === 'dispatch') state = patchState(state, { lastPlow: Date.now() })
   save()
-  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('command', cmd)
+  for (const win of overlays.values()) {
+    if (win && !win.isDestroyed()) win.webContents.send('command', cmd)
+  }
   broadcast()
 }
 
@@ -89,10 +92,24 @@ function rebuildTray() {
   ]))
 }
 
-function createOverlay() {
-  const bounds = virtualBounds(screen)
-  overlay = new BrowserWindow({
-    ...bounds,
+function displayPayload(display, win) {
+  const bounds = display.bounds
+  let phys = null
+  try {
+    const rect = screen.dipToScreenRect(win, bounds)
+    phys = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+  } catch { /* older Electron builds still expose scaleFactor */ }
+  return { id: display.id, bounds, phys, scaleFactor: display.scaleFactor || 1 }
+}
+
+function createOverlay(display) {
+  const bounds = display.bounds
+  const primary = display.id === screen.getPrimaryDisplay().id
+  const win = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -101,22 +118,63 @@ function createOverlay() {
     resizable: false,
     movable: false,
     hasShadow: false,
+    thickFrame: false,
+    roundedCorners: false,
     show: false,
     title: 'eaves-overlay',
     backgroundColor: '#00000000',
+    ...(process.platform === 'win32' ? { type: 'toolbar' } : {}),
     webPreferences: {
       preload: path.join(__dirname, '../preload/overlay.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: false,
       backgroundThrottling: false,
+      additionalArguments: [`--eaves-main-pid=${process.pid}`],
     },
   })
-  overlay.setIgnoreMouseEvents(true)
-  overlay.setAlwaysOnTop(true, 'screen-saver')
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-  overlay.loadFile(path.join(__dirname, '../overlay/index.html'))
-  overlay.once('ready-to-show', () => overlay.show())
+  win.setIgnoreMouseEvents(true)
+  win.setAlwaysOnTop(true, 'screen-saver')
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  win.webContents.on('did-finish-load', () => {
+    if (win.isDestroyed()) return
+    win.webContents.send('display', displayPayload(display, win))
+    win.webContents.send('state', state)
+  })
+  win.loadFile(path.join(__dirname, '../overlay/index.html'), { query: { audio: primary ? '1' : '0' } })
+  win.once('ready-to-show', () => {
+    if (win.isDestroyed()) return
+    win.setBackgroundColor('#00000000')
+    win.showInactive()
+  })
+  overlays.set(display.id, win)
+}
+
+function syncOverlays() {
+  const displays = process.platform === 'win32' ? screen.getAllDisplays() : [screen.getPrimaryDisplay()]
+  if (process.platform !== 'win32' && displays[0]) {
+    const only = displays[0]
+    const bounds = virtualBounds(screen)
+    let win = overlays.get(only.id)
+    if (!win || win.isDestroyed()) createOverlay({ ...only, bounds })
+    else win.setBounds(bounds)
+    return
+  }
+  const seen = new Set()
+  for (const display of screen.getAllDisplays()) {
+    seen.add(display.id)
+    const win = overlays.get(display.id)
+    if (!win || win.isDestroyed()) createOverlay(display)
+    else {
+      win.setBounds(display.bounds)
+      if (!win.webContents.isLoading()) win.webContents.send('display', displayPayload(display, win))
+    }
+  }
+  for (const [id, win] of overlays) {
+    if (seen.has(id)) continue
+    overlays.delete(id)
+    if (!win.isDestroyed()) win.destroy()
+  }
 }
 
 function createPanel() {
@@ -144,6 +202,8 @@ function createPanel() {
 }
 
 async function publishWindows() {
+  if (process.platform === 'win32') return
+  const overlay = overlays.values().next().value
   if (!overlay || overlay.isDestroyed()) return
   const bounds = overlay.getBounds()
   let list = []
@@ -190,7 +250,7 @@ app.whenReady().then(() => {
     state = patchState(state, { lastPlow: Date.now() })
     save()
   }
-  createOverlay()
+  syncOverlays()
   createPanel()
   tray = new Tray(trayImage())
   tray.on('click', showPanel)
@@ -210,7 +270,7 @@ app.whenReady().then(() => {
   ipcMain.on('activity', (_event, activity) => {
     if (panel && !panel.isDestroyed()) panel.webContents.send('activity', activity)
   })
-  setInterval(publishSoon, process.platform === 'win32' ? 16 : 100)
+  setInterval(publishSoon, 100)
   setInterval(() => {
     if (!duePlow(state, Date.now())) return
     command('dispatch')
@@ -219,10 +279,9 @@ app.whenReady().then(() => {
     publishWindows()
     showPanel()
   }, process.platform === 'linux' ? 400 : 80)
-  screen.on('display-metrics-changed', () => {
-    if (!overlay || overlay.isDestroyed()) return
-    overlay.setBounds(virtualBounds(screen))
-  })
+  screen.on('display-added', syncOverlays)
+  screen.on('display-removed', syncOverlays)
+  screen.on('display-metrics-changed', syncOverlays)
 })
 
 app.on('window-all-closed', () => {})

@@ -1,7 +1,10 @@
-// Procedural sprite atlas (Canvas2D → WebGL texture).
-// Plow, flake, crystal, and glow art adapted from Frostline (MIT).
-// Copyright (c) 2026 Yorben Vander Sleyen — https://github.com/Yvsleyen00941/Frostline
-// Rain streak, droplet, ripple, splash, and wisp art is original to Eaves.
+// Ported from Frostline (MIT).
+// Copyright (c) 2026 Yorben Vander Sleyen
+// https://github.com/Yvsleyen00941/Frostline
+// Full license text: NOTICE-FROSTLINE at the repository root.
+
+// Procedurally painted sprite atlas (Canvas2D → WebGL texture). Everything is vector-drawn at high
+// resolution so it stays crisp on Retina / 4K and mipmaps cleanly when tiny.
 
 export const ATLAS_W = 2048;
 export const ATLAS_H = 1024;
@@ -498,100 +501,80 @@ function drawWheel(g, w) {
   g.restore();
 }
 
-// ------------------------------------------------------------------------------------------ rain
+// Rain sprites are original to Eaves. They share this atlas so one texture draw covers snow and rain.
 function drawStreak(g, w, h) {
-  const gr = g.createLinearGradient(0, 0, 0, h)
-  gr.addColorStop(0, 'rgba(186,214,232,0)')
-  gr.addColorStop(0.18, 'rgba(206,226,240,0.15)')
-  gr.addColorStop(0.55, 'rgba(226,240,250,0.72)')
-  gr.addColorStop(0.82, 'rgba(248,252,255,0.96)')
-  gr.addColorStop(1, 'rgba(255,255,255,0)')
-  g.fillStyle = gr
-  g.beginPath()
-  g.moveTo(w * 0.5, 0)
-  g.quadraticCurveTo(w * 0.78, h * 0.55, w * 0.66, h * 0.94)
-  g.quadraticCurveTo(w * 0.5, h, w * 0.34, h * 0.94)
-  g.quadraticCurveTo(w * 0.22, h * 0.55, w * 0.5, 0)
-  g.fill()
-  g.strokeStyle = 'rgba(36,58,88,0.28)'
-  g.lineWidth = Math.max(1.2, w * 0.1)
-  g.stroke()
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, 'rgba(176,208,228,0)');
+  gr.addColorStop(0.22, 'rgba(198,222,238,0.22)');
+  gr.addColorStop(0.62, 'rgba(232,244,252,0.8)');
+  gr.addColorStop(0.86, 'rgba(255,255,255,1)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.moveTo(w * 0.5, 0);
+  g.quadraticCurveTo(w * 0.8, h * 0.5, w * 0.64, h * 0.94);
+  g.quadraticCurveTo(w * 0.5, h, w * 0.36, h * 0.94);
+  g.quadraticCurveTo(w * 0.2, h * 0.5, w * 0.5, 0);
+  g.fill();
+  g.strokeStyle = 'rgba(28,48,78,0.35)';
+  g.lineWidth = Math.max(1.25, w * 0.09);
+  g.stroke();
 }
 
 function drawDrop(g, w, h) {
-  const cx = w * 0.5
-  g.save()
-  g.translate(cx, h * 0.58)
-  g.scale(w / 64, h / 96)
-  g.beginPath()
-  g.moveTo(0, -40)
-  g.bezierCurveTo(16, -18, 22, 2, 18, 16)
-  g.bezierCurveTo(12, 32, -12, 32, -18, 16)
-  g.bezierCurveTo(-22, 2, -16, -18, 0, -40)
-  g.closePath()
-  g.fillStyle = 'rgba(30,50,80,0.28)'
-  g.fill()
-  const body = g.createLinearGradient(-10, -30, 16, 28)
-  body.addColorStop(0, 'rgba(255,255,255,0.95)')
-  body.addColorStop(0.45, 'rgba(186,220,240,0.72)')
-  body.addColorStop(1, 'rgba(120,170,200,0.35)')
-  g.fillStyle = body
-  g.fill()
-  g.fillStyle = 'rgba(255,255,255,0.9)'
-  g.beginPath()
-  g.ellipse(-6, -6, 5, 8, -0.4, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = 'rgba(255,255,255,0.45)'
-  g.beginPath()
-  g.ellipse(4, 10, 3, 4, 0.2, 0, Math.PI * 2)
-  g.fill()
-  g.restore()
+  g.save();
+  g.translate(w * 0.5, h * 0.58);
+  g.scale(w / 64, h / 96);
+  g.beginPath();
+  g.moveTo(0, -38);
+  g.bezierCurveTo(18, -16, 22, 4, 16, 18);
+  g.bezierCurveTo(10, 32, -10, 32, -16, 18);
+  g.bezierCurveTo(-22, 4, -18, -16, 0, -38);
+  g.closePath();
+  g.fillStyle = 'rgba(24,44,72,0.35)';
+  g.fill();
+  const body = g.createLinearGradient(-8, -28, 14, 26);
+  body.addColorStop(0, 'rgba(255,255,255,0.95)');
+  body.addColorStop(0.45, 'rgba(176,214,236,0.75)');
+  body.addColorStop(1, 'rgba(110,164,198,0.28)');
+  g.fillStyle = body;
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.beginPath();
+  g.ellipse(-6, -8, 5.5, 9, -0.45, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
 }
 
 function drawRipple(g, w, h) {
-  const cx = w / 2, cy = h / 2, r = w / 2
-  const ring = g.createRadialGradient(cx, cy, r * 0.42, cx, cy, r)
-  ring.addColorStop(0, 'rgba(230,244,255,0)')
-  ring.addColorStop(0.42, 'rgba(230,244,255,0)')
-  ring.addColorStop(0.62, 'rgba(214,232,246,0.12)')
-  ring.addColorStop(0.78, 'rgba(236,246,255,0.55)')
-  ring.addColorStop(0.9, 'rgba(200,220,236,0.16)')
-  ring.addColorStop(1, 'rgba(190,215,230,0)')
-  g.fillStyle = ring
-  g.fillRect(0, 0, w, h)
+  const cx = w / 2, cy = h / 2, r = w / 2;
+  const ring = g.createRadialGradient(cx, cy, r * 0.28, cx, cy, r);
+  ring.addColorStop(0, 'rgba(230,244,255,0)');
+  ring.addColorStop(0.48, 'rgba(230,244,255,0)');
+  ring.addColorStop(0.66, 'rgba(210,230,246,0.16)');
+  ring.addColorStop(0.8, 'rgba(244,252,255,0.7)');
+  ring.addColorStop(0.92, 'rgba(190,216,234,0.12)');
+  ring.addColorStop(1, 'rgba(190,216,234,0)');
+  g.fillStyle = ring;
+  g.fillRect(0, 0, w, h);
 }
 
 function drawSplash(g, w, h) {
-  const rnd = seeded(19)
   const blob = (x, y, rx, ry, a) => {
-    const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry))
-    gr.addColorStop(0, `rgba(255,255,255,${a})`)
-    gr.addColorStop(0.6, `rgba(220,236,248,${a * 0.45})`)
-    gr.addColorStop(1, 'rgba(220,236,248,0)')
-    g.fillStyle = gr
-    g.beginPath()
-    g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
-    g.fill()
-  }
-  blob(w * 0.5, h * 0.62, w * 0.18, h * 0.1, 0.7)
-  for (let i = 0; i < 5; i++) {
-    const x = w * (0.22 + rnd() * 0.56)
-    const y = h * (0.18 + rnd() * 0.4)
-    blob(x, y, w * (0.05 + rnd() * 0.05), h * (0.08 + rnd() * 0.08), 0.85)
-  }
-}
-
-function drawWisp(g, w, h) {
-  const gr = g.createLinearGradient(0, 0, w, 0)
-  gr.addColorStop(0, 'rgba(255,255,255,0)')
-  gr.addColorStop(0.35, 'rgba(255,255,255,0.35)')
-  gr.addColorStop(0.5, 'rgba(255,255,255,0.5)')
-  gr.addColorStop(0.7, 'rgba(255,255,255,0.2)')
-  gr.addColorStop(1, 'rgba(255,255,255,0)')
-  g.fillStyle = gr
-  g.beginPath()
-  g.ellipse(w / 2, h / 2, w * 0.48, h * 0.28, 0, 0, Math.PI * 2)
-  g.fill()
+    const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+    gr.addColorStop(0, `rgba(255,255,255,${a})`);
+    gr.addColorStop(0.55, `rgba(214,232,246,${a * 0.4})`);
+    gr.addColorStop(1, 'rgba(214,232,246,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  blob(w * 0.5, h * 0.68, w * 0.22, h * 0.09, 0.75);
+  blob(w * 0.32, h * 0.32, w * 0.07, h * 0.14, 0.9);
+  blob(w * 0.5, h * 0.22, w * 0.06, h * 0.16, 0.85);
+  blob(w * 0.68, h * 0.34, w * 0.07, h * 0.13, 0.8);
+  blob(w * 0.42, h * 0.42, w * 0.05, h * 0.1, 0.7);
 }
 
 // ------------------------------------------------------------------------------------------ build
@@ -625,11 +608,10 @@ export function buildAtlas() {
   put('sparkle', 1790, 0, 96, 96, drawSparkle);
   put('shadow', 540, 140, 160, 48, drawShadow);
   put('beam', 720, 140, 256, 128, drawBeam);
-  put('streak', 0, 320, 32, 160, drawStreak);
-  put('drop', 48, 300, 96, 140, drawDrop);
-  put('ripple', 160, 300, 160, 160, drawRipple);
-  put('splash', 340, 310, 128, 128, drawSplash);
-  put('wisp', 480, 340, 320, 80, drawWisp);
+  put('streak', 0, 400, 48, 200, drawStreak);
+  put('drop', 64, 400, 96, 148, drawDrop);
+  put('ripple', 176, 390, 200, 200, drawRipple);
+  put('splash', 400, 410, 150, 150, drawSplash);
   return { canvas, regions };
 }
 export { drawPlowBody, drawWheel, PS };
