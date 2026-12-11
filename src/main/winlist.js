@@ -4,6 +4,11 @@ export async function listWindows(opts) {
   return []
 }
 
+export async function cursorPoint() {
+  if (process.platform !== 'win32') return null
+  return (await import('./win32.js')).cursorPos()
+}
+
 export function virtualBounds(screen) {
   const displays = screen.getAllDisplays()
   if (displays.length === 0) return { x: 0, y: 0, width: 1280, height: 720 }

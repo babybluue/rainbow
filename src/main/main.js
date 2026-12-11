@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duePlow, patchState, sanitize, togglePrecip, toggleWind } from '../engine/weather.js'
-import { demoWindows, listWindows, toLocal, virtualBounds } from './winlist.js'
+import { cursorPoint, demoWindows, listWindows, toLocal, virtualBounds } from './winlist.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const demo = process.argv.includes('--demo')
@@ -55,8 +55,10 @@ function command(cmd) {
 }
 
 function applyToggle(key) {
-  if (key === 'wind') state = toggleWind(state)
-  else if (key === 'rain' || key === 'snow') state = togglePrecip(state, key)
+  if (key === 'snowWind' || key === 'rainWind' || key === 'wind') {
+    const kind = key === 'rainWind' || (key === 'wind' && state.precip === 'rain') ? 'rain' : 'snow'
+    state = toggleWind(state, kind)
+  } else if (key === 'rain' || key === 'snow') state = togglePrecip(state, key)
   save()
   broadcast()
   return state
@@ -76,8 +78,9 @@ function rebuildTray() {
     { label: zh ? '打开设置' : 'Settings', click: showPanel },
     { type: 'separator' },
     { label: zh ? '下雪' : 'Snow', type: 'checkbox', checked: state.precip === 'snow', click: () => applyToggle('snow') },
+    { label: zh ? '下雪时刮风' : 'Wind with snow', type: 'checkbox', checked: !!state.snowWind, click: () => applyToggle('snowWind') },
     { label: zh ? '下雨' : 'Rain', type: 'checkbox', checked: state.precip === 'rain', click: () => applyToggle('rain') },
-    { label: zh ? '刮风' : 'Wind', type: 'checkbox', checked: state.wind, click: () => applyToggle('wind') },
+    { label: zh ? '下雨时刮风' : 'Wind with rain', type: 'checkbox', checked: !!state.rainWind, click: () => applyToggle('rainWind') },
     { type: 'separator' },
     { label: zh ? '立即出动清雪车' : 'Send plows', click: () => command('dispatch') },
     { label: zh ? '融化积雪' : 'Melt snow', click: () => command('melt') },
@@ -119,7 +122,7 @@ function createOverlay() {
 function createPanel() {
   panel = new BrowserWindow({
     width: 400,
-    height: 780,
+    height: 920,
     show: false,
     autoHideMenuBar: true,
     title: '檐上',
@@ -152,7 +155,28 @@ async function publishWindows() {
       console.error(error)
     }
   }
-  overlay.webContents.send('windows', list.map((rect) => toLocal(rect, bounds, screen)))
+  let cursor = null
+  try {
+    const point = await cursorPoint()
+    if (point) {
+      const local = toLocal({ id: 'cursor', x: point.x, y: point.y, w: 1, h: 1, physical: !!point.physical }, bounds, screen)
+      cursor = { x: local.x, y: local.y }
+    }
+  } catch (error) {
+    console.error(error)
+  }
+  overlay.webContents.send('windows', { windows: list.map((rect) => toLocal(rect, bounds, screen)), cursor })
+}
+
+let publishing = false
+async function publishSoon() {
+  if (publishing) return
+  publishing = true
+  try {
+    await publishWindows()
+  } finally {
+    publishing = false
+  }
 }
 
 const gotLock = app.requestSingleInstanceLock()
@@ -186,7 +210,7 @@ app.whenReady().then(() => {
   ipcMain.on('activity', (_event, activity) => {
     if (panel && !panel.isDestroyed()) panel.webContents.send('activity', activity)
   })
-  setInterval(publishWindows, 500)
+  setInterval(publishSoon, process.platform === 'win32' ? 16 : 100)
   setInterval(() => {
     if (!duePlow(state, Date.now())) return
     command('dispatch')

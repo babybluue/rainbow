@@ -15,14 +15,13 @@ h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em; }
 .lang button { border-radius: 8px; padding: 4px 8px; font-size: 12px; }
 .lang button[aria-pressed="true"] { background: #e7f2ff; color: #122033; border-color: transparent; }
 .status { margin: 12px 0; padding: 8px 10px; border-radius: 10px; background: #182232; color: #c5d6e8; font-size: 13px; }
-.toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.toggles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .toggle { border-radius: 12px; padding: 12px 4px; text-align: center; }
 .toggle b { display: block; font-size: 16px; font-weight: 650; }
 .toggle small { display: block; margin-top: 2px; color: #7f93a8; font-size: 11px; }
 .toggle[aria-pressed="true"] { background: #e7f3ff; color: #102033; border-color: transparent; }
 .toggle[aria-pressed="true"] small { color: #3d5672; }
 .toggle.rain[aria-pressed="true"] { background: #b9dcff; }
-.toggle.wind[aria-pressed="true"] { background: #d5e4f5; }
 section { margin-top: 14px; padding: 12px; border-radius: 14px; background: #18202c; border: 1px solid #243140; }
 section h2 { margin: 0 0 10px; font-size: 13px; color: #9fb0c4; font-weight: 650; }
 label.row, .row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; margin: 8px 0; font-size: 13px; }

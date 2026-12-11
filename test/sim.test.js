@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advance, createSim, dispatchPlows, ledgeById, massOf, melt, peakOf, setConfig, setWindows, step } from '../src/engine/sim.js'
+import { advance, createSim, dispatchPlows, ledgeById, massOf, melt, peakOf, setConfig, setCursor, setWindows, step } from '../src/engine/sim.js'
 
 function bench() {
   const sim = createSim({ width: 800, height: 600, seed: 3 })
@@ -54,6 +54,36 @@ test('a plow clears ledge snow and throws powder', () => {
   assert.ok(after < before * 0.45, `before ${before} after ${after}`)
   assert.ok(sim.stats.powder > 0)
   assert.ok(sim.stats.dumps > 0 || sim.clumps.length > 0 || sim.trucks.length === 0)
+})
+
+test('a fast cursor throws snow off the ledge', () => {
+  const sim = bench()
+  setConfig(sim, { precip: 'snow', intensity: 1, accumulation: 1, maxWindow: 1 })
+  advance(sim, 8)
+  setConfig(sim, { precip: 'none' })
+  const ledge = ledgeById(sim, 'win')
+  const before = massOf(ledge)
+  const y = ledge.y - 3
+  let x = ledge.x + 10
+  for (let i = 0; i < 14; i++) {
+    setCursor(sim, { x, y, vx: 1100, vy: 0 })
+    step(sim, 0.05)
+    x += 24
+  }
+  assert.ok(massOf(ledge) < before * 0.55, `before ${before} after ${massOf(ledge)}`)
+  assert.ok(sim.clumps.length > 0 || sim.stats.powder > 0)
+})
+
+test('the cursor shoves falling rain sideways', () => {
+  const sim = bench()
+  setConfig(sim, { precip: 'rain', wind: false, intensity: 1, droplets: true })
+  advance(sim, 0.4)
+  assert.ok(sim.rains.length > 5)
+  const d = sim.rains.find((r) => r.layer !== 0) || sim.rains[0]
+  setCursor(sim, { x: d.x, y: d.y, vx: 900, vy: -40 })
+  step(sim, 0.05)
+  const moved = sim.rains.some((r) => Math.abs(r.ex) > 5 || Math.abs(r.vx) > 30)
+  assert.ok(moved, 'rain should pick up a sideways shove from the cursor')
 })
 
 test('melt removes a drift', () => {

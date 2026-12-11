@@ -12,6 +12,7 @@ const RECT = koffi.struct('EAVES_RECT', {
   right: 'int32_t',
   bottom: 'int32_t',
 })
+const POINT = koffi.struct('EAVES_POINT', { x: 'int32_t', y: 'int32_t' })
 const HWND = koffi.pointer('EAVES_HWND', koffi.opaque())
 
 const GetTopWindow = user32.func('GetTopWindow', HWND, [HWND])
@@ -23,6 +24,7 @@ const GetWindowTextLengthW = user32.func('GetWindowTextLengthW', 'int32_t', [HWN
 const GetWindowThreadProcessId = user32.func('GetWindowThreadProcessId', 'uint32_t', [HWND, koffi.out(koffi.pointer('uint32_t'))])
 const GetClassNameW = user32.func('GetClassNameW', 'int32_t', [HWND, 'void *', 'int32_t'])
 const GetWindowRect = user32.func('GetWindowRect', 'int32_t', [HWND, koffi.out(koffi.pointer(RECT))])
+const GetCursorPos = user32.func('GetCursorPos', 'int32_t', [koffi.out(koffi.pointer(POINT))])
 const DwmRect = dwmapi.func('DwmGetWindowAttribute', 'int32_t', [HWND, 'uint32_t', koffi.out(koffi.pointer(RECT)), 'uint32_t'])
 const DwmU32 = dwmapi.func('DwmGetWindowAttribute', 'int32_t', [HWND, 'uint32_t', koffi.out(koffi.pointer('uint32_t')), 'uint32_t'])
 
@@ -44,6 +46,7 @@ const SKIP = new Set([
 ])
 
 const rect = {}
+const point = {}
 const cloaked = [0]
 const pidOut = [0]
 const classBuf = Buffer.alloc(512)
@@ -91,4 +94,9 @@ export function listWindows({ excludePid } = {}) {
     }
   }
   return out
+}
+
+export function cursorPos() {
+  if (!GetCursorPos(point)) return null
+  return { x: point.x, y: point.y, physical: true }
 }

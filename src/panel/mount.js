@@ -5,13 +5,15 @@ const COPY = {
     weather: '天气',
     snow: '下雪',
     rain: '下雨',
-    wind: '刮风',
     snowSub: '窗沿积雪',
     rainSub: '雨丝与飞溅',
-    windSub: '吹斜雨雪',
     intensity: '降水强度',
-    windStrength: '风力',
-    windDir: '风向',
+    snowWind: '下雪时刮风',
+    rainWind: '下雨时刮风',
+    snowWindStrength: '雪的风力',
+    rainWindStrength: '雨的风力',
+    snowWindDir: '雪的风向',
+    rainWindDir: '雨的风向',
     auto: '自然',
     left: '向左',
     right: '向右',
@@ -45,7 +47,7 @@ const COPY = {
     working: '清雪车正在作业',
     trucks: '辆',
     depth: '最厚积雪',
-    rule: '雨和雪不会同时下。风只会跟着雨或雪；两者都关着时打开风，会自动开始下雪。关掉雨和雪时，风也会关掉。',
+    rule: '雨和雪不会同时下。风不是单独的天气，它写在雨和雪各自的设置里，只在那种天气开着的时候吹。',
     hint: '关闭此窗口后，程序仍在托盘里。',
   },
   en: {
@@ -54,13 +56,15 @@ const COPY = {
     weather: 'Weather',
     snow: 'Snow',
     rain: 'Rain',
-    wind: 'Wind',
     snowSub: 'Drifts',
     rainSub: 'Splashes',
-    windSub: 'Gusts',
     intensity: 'Intensity',
-    windStrength: 'Wind',
-    windDir: 'Direction',
+    snowWind: 'Wind with snow',
+    rainWind: 'Wind with rain',
+    snowWindStrength: 'Snow wind',
+    rainWindStrength: 'Rain wind',
+    snowWindDir: 'Snow direction',
+    rainWindDir: 'Rain direction',
     auto: 'Natural',
     left: 'Left',
     right: 'Right',
@@ -94,7 +98,7 @@ const COPY = {
     working: 'Plows are out',
     trucks: 'plows',
     depth: 'Deepest drift',
-    rule: 'Rain and snow never run together. Wind only blows with one of them. Turning wind on while both are off starts snow. Turning both off stops the wind.',
+    rule: 'Rain and snow never run together. Wind is not its own weather: each of rain and snow has its own wind, and it only blows while that weather is on.',
     hint: 'Closing this window leaves the app in the tray.',
   },
 }
@@ -129,8 +133,7 @@ export function mountPanel(root, bus) {
   const toggles = el('div', { class: 'toggles' })
   const bSnow = el('button', { type: 'button', class: 'toggle snow' })
   const bRain = el('button', { type: 'button', class: 'toggle rain' })
-  const bWind = el('button', { type: 'button', class: 'toggle wind' })
-  toggles.append(bSnow, bRain, bWind)
+  toggles.append(bSnow, bRain)
 
   const sec = (title) => {
     const s = el('section')
@@ -180,9 +183,17 @@ export function mountPanel(root, bus) {
   }
 
   const intensity = slider('intensity')
-  const windStrength = slider('windStrength')
-  const windDir = select('windDir', ['auto', 'left', 'right'])
-  weather.append(intensity.label, windStrength.label, windDir.label)
+  const snowWind = check('snowWind')
+  const snowWindStrength = slider('snowWindStrength')
+  const snowWindDir = select('snowWindDir', ['auto', 'left', 'right'])
+  const rainWind = check('rainWind')
+  const rainWindStrength = slider('rainWindStrength')
+  const rainWindDir = select('rainWindDir', ['auto', 'left', 'right'])
+  const snowWindBox = el('div', { class: 'checks' })
+  const rainWindBox = el('div', { class: 'checks' })
+  snowWindBox.append(snowWind.label)
+  rainWindBox.append(rainWind.label)
+  weather.append(intensity.label, snowWindBox, snowWindStrength.label, snowWindDir.label, rainWindBox, rainWindStrength.label, rainWindDir.label)
 
   const volume = slider('volume')
   const vehicleSound = check('vehicleSound')
@@ -221,7 +232,6 @@ export function mountPanel(root, bus) {
 
   bSnow.addEventListener('click', () => bus.toggle('snow'))
   bRain.addEventListener('click', () => bus.toggle('rain'))
-  bWind.addEventListener('click', () => bus.toggle('wind'))
   zh.addEventListener('click', () => bus.patch({ lang: 'zh' }))
   en.addEventListener('click', () => bus.patch({ lang: 'en' }))
   melt.addEventListener('click', () => bus.command('melt'))
@@ -241,9 +251,9 @@ export function mountPanel(root, bus) {
     }
     fillToggle(bSnow, s.precip === 'snow', c.snow, c.snowSub)
     fillToggle(bRain, s.precip === 'rain', c.rain, c.rainSub)
-    fillToggle(bWind, s.wind, c.wind, c.windSub)
+    const blowing = (s.precip === 'snow' && s.snowWind) || (s.precip === 'rain' && s.rainWind)
     let line = s.precip === 'rain' ? c.raining : s.precip === 'snow' ? c.snowing : c.off
-    if (s.wind) line += c.withWind
+    if (blowing) line += c.withWind
     if (activity && activity.trucks > 0) line += ` · ${c.working} ${activity.trucks} ${c.trucks}`
     else if (activity && activity.depth > 2) line += ` · ${c.depth} ${activity.depth}px`
     status.textContent = line
@@ -252,10 +262,16 @@ export function mountPanel(root, bus) {
       if (document.activeElement !== input) input.value = String(value)
     }
     setRange(intensity.input, s.intensity)
-    setRange(windStrength.input, s.windStrength)
-    windStrength.input.disabled = !s.wind
-    windDir.input.value = s.windDir
-    windDir.input.disabled = !s.wind
+    snowWind.input.checked = s.snowWind
+    rainWind.input.checked = s.rainWind
+    setRange(snowWindStrength.input, s.snowWindStrength)
+    setRange(rainWindStrength.input, s.rainWindStrength)
+    snowWindStrength.input.disabled = !s.snowWind
+    rainWindStrength.input.disabled = !s.rainWind
+    snowWindDir.input.value = s.snowWindDir
+    rainWindDir.input.value = s.rainWindDir
+    snowWindDir.input.disabled = !s.snowWind
+    rainWindDir.input.disabled = !s.rainWind
     setRange(volume.input, s.volume)
     setRange(accumulation.input, s.accumulation)
     setRange(maxWindow.input, s.maxWindow)
@@ -268,7 +284,8 @@ export function mountPanel(root, bus) {
     ripples.input.checked = s.ripples
     plowEvery.input.value = String(s.plowEvery)
     quality.input.value = s.quality
-    for (const opt of windDir.input.options) opt.textContent = c[opt.value] || opt.value
+    for (const opt of snowWindDir.input.options) opt.textContent = c[opt.value] || opt.value
+    for (const opt of rainWindDir.input.options) opt.textContent = c[opt.value] || opt.value
     for (const opt of quality.input.options) opt.textContent = c[opt.value] || opt.value
     for (const opt of plowEvery.input.options) opt.textContent = `${opt.value} ${c.min}`
     melt.textContent = c.melt

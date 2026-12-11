@@ -1,19 +1,14 @@
 import { createAmbience } from '../engine/audio.js'
 import { draw } from '../engine/draw.js'
-import { advance, createSim, dispatchPlows, melt, peakOf, resize, setConfig, setWindows, step } from '../engine/sim.js'
+import { advance, createSim, dispatchPlows, melt, peakOf, resize, setConfig, setCursor, setWindows, step } from '../engine/sim.js'
 import { mixGains } from '../engine/weather.js'
 
 const canvas = document.getElementById('c')
-const ctx = canvas.getContext('2d', { alpha: true })
 const sim = createSim({ width: window.innerWidth, height: window.innerHeight, seed: 11 })
 const audio = new AudioContext()
 const ambience = createAmbience(audio)
 
 function fit() {
-  const dpr = sim.cfg.quality === 'saver' ? 1 : Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = Math.floor(window.innerWidth * dpr)
-  canvas.height = Math.floor(window.innerHeight * dpr)
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   resize(sim, window.innerWidth, window.innerHeight)
 }
 
@@ -24,7 +19,11 @@ api.onState((state) => {
   setConfig(sim, state)
   fit()
 })
-api.onWindows((windows) => setWindows(sim, windows))
+api.onWindows((payload) => {
+  const windows = Array.isArray(payload) ? payload : payload.windows || []
+  setWindows(sim, windows)
+  if (!Array.isArray(payload)) setCursor(sim, payload.cursor)
+})
 api.onCommand((cmd) => {
   if (cmd === 'dispatch') dispatchPlows(sim, { force: true })
   if (cmd === 'melt') melt(sim)
@@ -47,7 +46,7 @@ function frame(now) {
   }
   if (stepped) {
     ambience.apply(mixGains(sim.cfg, { gust: sim.gust, trucks: sim.trucks.length > 0 }))
-    draw(ctx, sim)
+    draw(canvas, sim)
   }
   requestAnimationFrame(frame)
 }

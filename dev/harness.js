@@ -1,14 +1,14 @@
 import { draw } from '../src/engine/draw.js'
-import { advance, createSim, dispatchPlows, ledgeById, massOf, melt, peakOf, setConfig, setWindows, step } from '../src/engine/sim.js'
+import { advance, createSim, dispatchPlows, ledgeById, massOf, melt, peakOf, setConfig, setCursor, setWindows, step } from '../src/engine/sim.js'
 import { measure } from '../src/engine/audio.js'
-import { patchState, sanitize, togglePrecip, toggleWind } from '../src/engine/weather.js'
+import { sanitize, togglePrecip } from '../src/engine/weather.js'
 import { mountPanel } from '../src/panel/mount.js'
 
 const params = new URLSearchParams(location.search)
 const W = 1280
 const H = 720
 const desk = document.getElementById('desk').getContext('2d')
-const fx = document.getElementById('fx').getContext('2d')
+const fx = document.getElementById('fx')
 const sim = createSim({ width: W, height: H, seed: Number(params.get('seed') || 7) })
 
 const windows = [
@@ -23,7 +23,8 @@ let state = sanitize({
   accumulation: 0.9,
   maxWindow: 0.8,
   maxGround: 0.8,
-  windStrength: 0.9,
+  snowWindStrength: 0.9,
+  rainWindStrength: 0.9,
   volume: 0.8,
 })
 
@@ -97,7 +98,7 @@ mountPanel(document.getElementById('dock'), {
     return () => {}
   },
   toggle(key) {
-    state = key === 'wind' ? toggleWind(state) : togglePrecip(state, key)
+    state = togglePrecip(state, key)
     publish()
   },
   patch(partial) {
@@ -114,11 +115,11 @@ mountPanel(document.getElementById('dock'), {
 })
 
 const SCENES = {
-  snow: { precip: 'snow', wind: false, intensity: 0.9, accumulation: 1, windDir: 'auto' },
-  rain: { precip: 'rain', wind: false, intensity: 0.9, droplets: true, ripples: true },
-  'rain-wind': { precip: 'rain', wind: true, intensity: 0.92, windStrength: 1, windDir: 'right' },
-  'snow-wind': { precip: 'snow', wind: true, intensity: 0.9, windStrength: 1, windDir: 'right', accumulation: 1 },
-  plow: { precip: 'snow', wind: false, intensity: 1, accumulation: 1, maxWindow: 0.85, maxGround: 0.85 },
+  snow: { precip: 'snow', snowWind: false, intensity: 0.9, accumulation: 1 },
+  rain: { precip: 'rain', rainWind: false, intensity: 0.9, droplets: true, ripples: true },
+  'rain-wind': { precip: 'rain', rainWind: true, intensity: 0.92, rainWindStrength: 1, rainWindDir: 'right' },
+  'snow-wind': { precip: 'snow', snowWind: true, intensity: 0.9, snowWindStrength: 1, snowWindDir: 'right', accumulation: 1 },
+  plow: { precip: 'snow', snowWind: false, intensity: 1, accumulation: 1, maxWindow: 0.85, maxGround: 0.85 },
 }
 
 function prepare(name) {
@@ -168,14 +169,21 @@ if (params.get('live') !== '0' && !scene) requestAnimationFrame(loop)
 if (scene && params.get('live') === '1') requestAnimationFrame(loop)
 
 let drag = null
-document.getElementById('stage').addEventListener('pointerdown', (event) => {
-  const r = event.currentTarget.getBoundingClientRect()
-  const x = (event.clientX - r.left) * (W / r.width)
-  const y = (event.clientY - r.top) * (H / r.height)
+const stage = document.getElementById('stage')
+function stagePoint(event) {
+  const r = stage.getBoundingClientRect()
+  return {
+    x: (event.clientX - r.left) * (W / r.width),
+    y: (event.clientY - r.top) * (H / r.height),
+  }
+}
+stage.addEventListener('pointerdown', (event) => {
+  const p = stagePoint(event)
+  setCursor(sim, p)
   for (let i = windows.length - 1; i >= 0; i--) {
     const w = windows[i]
-    if (x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) {
-      drag = { w, dx: x - w.x, dy: y - w.y }
+    if (p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) {
+      drag = { w, dx: p.x - w.x, dy: p.y - w.y }
       windows.splice(i, 1)
       windows.push(w)
       break
@@ -183,19 +191,28 @@ document.getElementById('stage').addEventListener('pointerdown', (event) => {
   }
 })
 window.addEventListener('pointermove', (event) => {
+  const p = stagePoint(event)
+  if (p.x >= -20 && p.x <= W + 20 && p.y >= -20 && p.y <= H + 20) setCursor(sim, p)
+  else setCursor(sim, null)
   if (!drag) return
-  const r = document.getElementById('stage').getBoundingClientRect()
-  const x = (event.clientX - r.left) * (W / r.width)
-  const y = (event.clientY - r.top) * (H / r.height)
-  drag.w.x = Math.round(x - drag.dx)
-  drag.w.y = Math.round(y - drag.dy)
+  drag.w.x = Math.round(p.x - drag.dx)
+  drag.w.y = Math.round(p.y - drag.dy)
   sync()
 })
 window.addEventListener('pointerup', () => { drag = null })
 
 window.__eaves = {
   reset(partial) {
-    state = sanitize({ ...state, ...partial })
+    const next = { ...state, ...(partial || {}) }
+    if (partial && partial.wind !== undefined && partial.snowWind === undefined && partial.rainWind === undefined) {
+      delete next.snowWind
+      delete next.rainWind
+      delete next.snowWindStrength
+      delete next.rainWindStrength
+      delete next.snowWindDir
+      delete next.rainWindDir
+    }
+    state = sanitize(next)
     sim.flakes = []
     sim.rains = []
     sim.drips = []
@@ -212,6 +229,9 @@ window.__eaves = {
   advance(sec) { advance(sim, sec); render() },
   dispatch() { dispatchPlows(sim, { force: true }); render() },
   draw: render,
+  pointer(x, y, vx, vy) {
+    setCursor(sim, { x, y, vx, vy })
+  },
   stats() {
     return {
       splashes: sim.stats.splashes,

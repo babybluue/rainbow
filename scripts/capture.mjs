@@ -69,8 +69,12 @@ const userData = await mkdtemp(path.join(tmpdir(), 'eaves-chrome-'))
 const chrome = spawn('google-chrome', [
   '--headless=new',
   '--no-sandbox',
-  '--disable-gpu',
   '--disable-dev-shm-usage',
+  '--enable-webgl',
+  '--ignore-gpu-blocklist',
+  '--use-gl=angle',
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
   `--remote-debugging-port=${debugPort}`,
   `--user-data-dir=${userData}`,
   '--window-size=1280,720',
@@ -143,9 +147,21 @@ try {
   await evalJs(page, `window.__eaves.reset(${heavy})`)
   await evalJs(page, 'window.__eaves.advance(10)')
   await evalJs(page, 'window.__eaves.dispatch()')
-  await evalJs(page, 'window.__eaves.step(3.1)')
+  await evalJs(page, 'window.__eaves.advance(1.7)')
   await shot(page, path.join(outDir, 'plow-clearing.png'))
-  await frames('plow-clearing', 14, 'window.__eaves.step(0.16)')
+  await frames('plow-clearing', 14, 'window.__eaves.advance(0.16)')
+
+  await evalJs(page, `window.__eaves.reset(${heavy})`)
+  await evalJs(page, 'window.__eaves.advance(9)')
+  await evalJs(page, 'window.__swipe = 0')
+  await frames('mouse-snow', 16, '(() => { const i = (window.__swipe = (window.__swipe || 0) + 1); window.__eaves.pointer(70 + i * 36, 42, 1200, 0); window.__eaves.step(0.05); })()')
+  await shot(page, path.join(outDir, 'mouse-snow.png'))
+
+  await evalJs(page, `window.__eaves.reset({ precip:'rain', wind:false, intensity:1, droplets:true, ripples:true })`)
+  await evalJs(page, 'window.__eaves.advance(1.1)')
+  await evalJs(page, 'window.__swipe = 0')
+  await frames('mouse-rain', 14, '(() => { const i = (window.__swipe = (window.__swipe || 0) + 1); window.__eaves.pointer(80 + (i % 8) * 70, 60 + (i % 5) * 48, 720, -80); window.__eaves.step(0.07); })()')
+  await shot(page, path.join(outDir, 'mouse-rain.png'))
 
   const audio = await evalJs(page, `Promise.all([
     window.__eaves.audio({ state:{ precip:'rain', wind:false, intensity:1, volume:1 }, env:{ gust:0.2 }, seconds:1.2 }),

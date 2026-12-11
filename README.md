@@ -4,16 +4,18 @@
 
 英文界面在设置页右上角切换。项目仓库：[babybluue/rainbow](https://github.com/babybluue/rainbow)。
 
-做法参考了 [Frostline](https://github.com/Yvsleyen00941/Frostline)（MIT）：全屏透明叠加层，用系统接口读取窗口位置，再在窗沿上堆雪。雨、风、声音和这辆清雪车是这里自己的。
+做法参考了 [Frostline](https://github.com/Yvsleyen00941/Frostline)（MIT）：全屏透明叠加层，用系统接口读取窗口位置，再在窗沿上堆雪。雪堆的着色、雪花贴图和红色清雪车造型沿用了 Frostline 的画法（见 `src/engine/atlas.js` 与 `src/engine/gl.js` 顶部的版权说明）。雨、各自独立的风、声音是这里自己的。鼠标不点穿设置窗口；叠加层仍然点击穿透，光标位置在 Windows 上用 `GetCursorPos` 读取。
 
 ## 运行
 
 需要 Node.js 20 或更新。在 **Windows 桌面**上运行，不要在 WSL 里开这个窗口。
 
 ```bash
-npm install
-npm start
+pnpm install
+pnpm start
 ```
+
+`pnpm` 10 默认不跑依赖的安装脚本。仓库里已经允许 `electron` 和 `koffi` 编译（`package.json` 的 `pnpm.onlyBuiltDependencies`，以及 `.npmrc`），这样新装不会再出现 “Electron failed to install correctly”。也可以用 `npm install`。
 
 `npm start` 会打开设置窗口，并在托盘留下图标。关掉设置窗口不会退出，从托盘可以再打开。
 
@@ -31,13 +33,15 @@ npm run demo
 - `?scene=snow-wind&ui=0`
 - `?scene=plow&ui=0`
 
-`npm test` 检查互斥规则和积雪、降雨、刮风、清雪。
+在演示页上移动鼠标会拨开雪片和雨丝；快速划过积雪会把雪扫下去，划过玻璃上的水滴会把它溅开。
+
+`pnpm test`（或 `npm test`）检查互斥规则和积雪、降雨、刮风、清雪、鼠标。
 
 ## 规则
 
 - 雨和雪不会同时出现。打开其中一个会关掉另一个。
-- 风不能单独存在。两者都关着时打开风，会自动开始下雪。
-- 关掉当前的雨或雪之后，风也会关掉。
+- 风不是单独的一项。下雪和下雨各自有风力开关、风力大小和风向，只在那种天气开着的时候生效。
+- 以前保存过单独的“刮风”时，会同时记到雨和雪的风里。
 
 声音是 Web Audio 合成的，不需要音频文件，断网也能响。雨声跟随降水强度，风声跟随风力，清雪车出动时有很低的引擎声。
 
@@ -47,7 +51,7 @@ npm run demo
 
 | 区块 | 可以调什么 |
 | --- | --- |
-| 天气 | 下雪 / 下雨 / 刮风，降水强度，风力，风向（自然、向左、向右） |
+| 天气 | 下雪 / 下雨，降水强度。雨和雪各自的风：开关、风力、风向（自然、向左、向右） |
 | 声音 | 音量，清雪车引擎声 |
 | 积雪 | 堆积速度，窗沿厚度，地面厚度，下雨时是否融化，一键融化 |
 | 清雪车 | 自动出动和间隔（15 / 30 / 60 / 120 分钟），车速，立即出动 |

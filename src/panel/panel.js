@@ -1,5 +1,5 @@
 import { mountPanel } from './mount.js'
-import { DEFAULTS, patchState, sanitize, togglePrecip, toggleWind } from '../engine/weather.js'
+import { DEFAULTS, patchState, sanitize, togglePrecip } from '../engine/weather.js'
 
 const root = document.getElementById('app')
 const params = new URLSearchParams(location.search)
@@ -29,8 +29,9 @@ if (window.eaves) {
   let state = sanitize({
     ...DEFAULTS,
     lang: params.get('lang') === 'en' ? 'en' : 'zh',
-    precip: params.get('precip') === 'rain' ? 'rain' : 'snow',
-    wind: params.get('wind') === '1',
+    precip: params.get('precip') === 'rain' ? 'rain' : params.get('precip') === 'none' ? 'none' : 'snow',
+    snowWind: params.get('snowWind') === '1' || (params.get('wind') === '1' && params.get('precip') !== 'rain'),
+    rainWind: params.get('rainWind') === '1' || (params.get('wind') === '1' && params.get('precip') === 'rain'),
   })
   const listeners = new Set()
   const push = () => { for (const fn of listeners) fn(state) }
@@ -42,8 +43,7 @@ if (window.eaves) {
       return () => listeners.delete(fn)
     },
     toggle(key) {
-      if (key === 'wind') state = toggleWind(state)
-      else state = togglePrecip(state, key)
+      state = togglePrecip(state, key)
       push()
     },
     patch(partial) {
