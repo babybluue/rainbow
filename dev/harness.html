@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>檐上演示</title>
+  <link rel="stylesheet" href="../src/panel/panel.css">
+  <style>
+    html, body { margin: 0; background: #0d1218; }
+    body.live { display: flex; height: 100vh; overflow: hidden; }
+    #stage { position: relative; width: 1280px; height: 720px; flex: none; }
+    canvas { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+    #dock { width: 380px; height: 100vh; overflow: auto; }
+    body.shot { width: 1280px; height: 720px; overflow: hidden; }
+    body.shot #dock { display: none; }
+  </style>
+</head>
+<body class="live">
+  <div id="stage">
+    <canvas id="desk" width="1280" height="720"></canvas>
+    <canvas id="fx" width="1280" height="720"></canvas>
+  </div>
+  <aside id="dock"></aside>
+  <script type="module" src="./harness.js"></script>
+</body>
+</html>

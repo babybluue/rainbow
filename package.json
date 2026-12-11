@@ -1,0 +1,58 @@
+{
+  "name": "eaves",
+  "productName": "Eaves",
+  "version": "0.1.0",
+  "description": "檐上：雨、雪和风落在窗沿上。透明穿透桌面的天气层。",
+  "main": "src/main/main.js",
+  "type": "module",
+  "author": "babybluue",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/babybluue/rainbow.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "demo": "python3 dev/serve.py",
+    "test": "node --test test/*.test.js",
+    "capture": "node scripts/capture.mjs",
+    "icon": "node scripts/make-icon.mjs",
+    "dist:win": "npm install --no-save --force @koromix/koffi-win32-x64@3.5.0 && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "koffi": "^3.4.0"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "dev.eaves.desktop",
+    "productName": "Eaves",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**",
+      "node_modules/@koromix/**"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "Eaves-Windows-x64-Portable.${ext}"
+    }
+  }
+}
